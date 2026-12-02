@@ -282,6 +282,13 @@ class HomeScreenController(
         }
         syncBottomBookmarkState()
 
+        val isOnHomePage = binding.homeLayout.root.visibility == View.VISIBLE &&
+            binding.webViewContainer.visibility != View.VISIBLE
+        val searchEngineVis = if (isOnHomePage) View.VISIBLE else View.GONE
+        if (binding.btnSearchEngine.visibility != searchEngineVis) {
+            binding.btnSearchEngine.visibility = searchEngineVis
+        }
+
         if (searching) {
             if (binding.flNavAction.visibility != View.VISIBLE) binding.flNavAction.visibility = View.VISIBLE
             if (binding.btnHome.visibility != View.GONE) binding.btnHome.visibility = View.GONE

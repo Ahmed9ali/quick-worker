@@ -1500,6 +1500,7 @@ class MainActivity : AppCompatActivity(), TabActionCallback {
             homeScreenController.syncHomeBars()
         }
         binding.etUrl.setText("")
+        binding.btnSearchEngine.visibility = View.VISIBLE
         binding.ivSslLock.visibility = View.GONE
         binding.progressBar.visibility = View.GONE
         binding.swipeRefreshLayout.isEnabled = false
@@ -1552,6 +1553,7 @@ class MainActivity : AppCompatActivity(), TabActionCallback {
         }
         binding.homeLayout.root.visibility = View.GONE
         binding.webViewContainer.visibility = View.VISIBLE
+        binding.btnSearchEngine.visibility = View.GONE
         binding.tabGroupBottomBar.visibility = if (inPip || customVideoView != null || (::searchController.isInitialized && searchController.isSearchMode)) View.GONE else View.VISIBLE
         if (lastAddressBarAtBottom != preferences.isAddressBarAtBottom) {
             applyToolbarPosition(preferences.isAddressBarAtBottom)
