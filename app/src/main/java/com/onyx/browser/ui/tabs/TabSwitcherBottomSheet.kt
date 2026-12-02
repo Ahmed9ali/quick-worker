@@ -1678,14 +1678,19 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
         dragState.onDropOutside = { key -> groupTabs.firstOrNull { it.id == key }?.let(onDragTabOut) }
 
         val groupColor = parseHexColor(group.colorHex, Color(0xFF8AB4F8))
-        val isDark = isSystemInDarkTheme()
-        val containerColor = if (isDark) Color(0xFF212124) else MaterialTheme.colorScheme.surface
-        val fabBgColor = if (isDark) Color(0xFF171717) else MaterialTheme.colorScheme.surfaceVariant
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val containerColor = if (isDark) Color(0xFF232427) else MaterialTheme.colorScheme.surface
+        val scrimColor = if (isDark) Color.Black.copy(alpha = 0.62f) else Color.Black.copy(alpha = 0.42f)
+        val borderColor = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.08f)
+        val underlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.18f else 0.20f)
+
+        val outerTopPadding = if (isDirectGroupPreviewOnly) 66.dp else 40.dp
+        val outerBottomPadding = if (isDirectGroupPreviewOnly) 108.dp else 40.dp
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.55f))
+                .background(scrimColor)
                 .clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                     indication = null,
@@ -1693,196 +1698,208 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
                 )
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 6.dp, vertical = 14.dp)
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = outerTopPadding,
+                    bottom = outerBottomPadding
+                )
         ) {
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = containerColor,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
-                shadowElevation = 16.dp,
+                border = BorderStroke(1.dp, borderColor),
+                shadowElevation = 20.dp,
                 tonalElevation = 0.dp,
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(24.dp))
+                    .testTag("tab_group_preview_dialog")
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
                         onClick = {}
                     )
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        // Top Header Bar: Back Arrow | Centered Color Circle + Group Title | 3-dot Menu
-                        Row(
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Header Row matching reference: [ <- ] [ dot ] [ Group title ____ ] [ + ] [ ⋮ ]
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onBack,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .size(44.dp)
+                                .testTag("tab_group_preview_back")
                         ) {
-                            IconButton(
-                                onClick = onBack,
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.back),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Tapping the color dot opens the color picker
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(groupColor)
-                                        .clickable(onClick = onChangeColorClick)
-                                )
-
-                                Spacer(modifier = Modifier.width(10.dp))
-
-                                // Tapping the group title opens the Edit Group Name dialog
-                                Text(
-                                    text = group.title,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable(onClick = onEditGroupClick)
-                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = onGroupOptionsClick,
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "Group options",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
 
-                        if (groupTabs.isEmpty()) {
+                        // Tapping the group color dot opens the color picker
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .testTag("tab_group_preview_color_dot")
+                                .clickable(onClick = onChangeColorClick),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(groupColor)
+                            )
+                        }
+
+                        // Left-aligned editable group title with subtle bottom underline
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 10.dp, end = 10.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .testTag("tab_group_preview_title")
+                                .clickable(onClick = onEditGroupClick)
+                                .padding(top = 4.dp, bottom = 2.dp)
+                        ) {
+                            Text(
+                                text = group.title,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Normal
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(1f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "No tabs in this group. Tap + below to add one.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        } else {
-                            val previewKeys = if (dragState.useLocalOrder) dragState.order.toList() else groupTabs.map { it.id }
-                            val previewTabById = groupTabs.associateBy { it.id }
-                            val previewCornerPx = with(LocalDensity.current) { 18.dp.toPx() }
-                            Box(
+                                    .height(1.dp)
+                                    .background(underlineColor)
+                            )
+                        }
+
+                        // Add new tab inside this group (+)
+                        IconButton(
+                            onClick = onAddTabInGroup,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .testTag("tab_group_preview_add_tab")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "New tab in group",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+
+                        // Group options menu (⋮)
+                        IconButton(
+                            onClick = onGroupOptionsClick,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .testTag("tab_group_preview_options")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Group options",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    if (groupTabs.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No tabs in this group. Tap + above to add one.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        val previewKeys = if (dragState.useLocalOrder) dragState.order.toList() else groupTabs.map { it.id }
+                        val previewTabById = groupTabs.associateBy { it.id }
+                        val previewCornerPx = with(LocalDensity.current) { 18.dp.toPx() }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        ) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(spanCount),
+                                state = previewGridState,
+                                contentPadding = PaddingValues(
+                                    start = 14.dp,
+                                    end = 14.dp,
+                                    top = 4.dp,
+                                    bottom = 14.dp
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
+                                    .fillMaxSize()
+                                    .tabGridDrag(dragState)
                             ) {
-                                LazyVerticalGrid(
-                                    columns = GridCells.Fixed(spanCount),
-                                    state = previewGridState,
-                                    contentPadding = PaddingValues(
-                                        start = 14.dp,
-                                        end = 14.dp,
-                                        top = 14.dp,
-                                        bottom = 92.dp
-                                    ),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .tabGridDrag(dragState)
-                                ) {
-                                    items(previewKeys, key = { it }) { key ->
-                                        val tab = previewTabById[key as String]
-                                        if (tab != null) {
-                                            val itemModifier = Modifier
-                                                .then(if (dragState.draggingKey == key) Modifier else Modifier.animateItem())
-                                                .tabDragVisual(key, dragState, groupColor, previewCornerPx)
-                                            val isActive = tab.id == activeTabId
-                                            val snapshot = remember(tab.id, snapshotRevision) {
-                                                tabManager.getSnapshot(tab.id)
-                                            }
-                                            TabCard(
-                                                modifier = itemModifier,
-                                                longClickEnabled = false,
-                                                tab = tab,
-                                                group = null,
-                                                isActive = isActive,
-                                                isLocked = false,
-                                                snapshot = snapshot,
-                                                onTabClick = { onTabClick(tab) },
-                                                onTabLongClick = {},
-                                                onCloseClick = { onCloseTabClick(tab) }
-                                            )
+                                items(previewKeys, key = { it }) { key ->
+                                    val tab = previewTabById[key as String]
+                                    if (tab != null) {
+                                        val itemModifier = Modifier
+                                            .then(if (dragState.draggingKey == key) Modifier else Modifier.animateItem())
+                                            .tabDragVisual(key, dragState, groupColor, previewCornerPx)
+                                        val isActive = tab.id == activeTabId
+                                        val snapshot = remember(tab.id, snapshotRevision) {
+                                            tabManager.getSnapshot(tab.id)
                                         }
-                                    }
-                                }
-                                if (dragState.isOutside) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.inverseSurface,
-                                        modifier = Modifier
-                                            .align(Alignment.TopCenter)
-                                            .padding(top = 8.dp)
-                                    ) {
-                                        Text(
-                                            text = "Release to remove from group",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                        TabCard(
+                                            modifier = itemModifier,
+                                            longClickEnabled = false,
+                                            tab = tab,
+                                            group = null,
+                                            isActive = isActive,
+                                            isLocked = false,
+                                            snapshot = snapshot,
+                                            cardHeight = 208.dp,
+                                            compactHeader = true,
+                                            onTabClick = { onTabClick(tab) },
+                                            onTabLongClick = {},
+                                            onCloseClick = { onCloseTabClick(tab) }
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
-
-                    // Bottom-Center Circular '+' Button to create a new tab inside this group
-                    Surface(
-                        shape = CircleShape,
-                        color = fabBgColor,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
-                        shadowElevation = 8.dp,
-                        tonalElevation = 0.dp,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 18.dp)
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onAddTabInGroup)
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_add),
-                                contentDescription = "New tab in group",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
-                            )
+                            if (dragState.isOutside) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.inverseSurface,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "Release to remove from group",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -2334,13 +2351,19 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
         modifier: Modifier = Modifier,
         longClickEnabled: Boolean = true,
         isSelectionMode: Boolean = false,
-        isSelected: Boolean = false
+        isSelected: Boolean = false,
+        cardHeight: androidx.compose.ui.unit.Dp = 238.dp,
+        compactHeader: Boolean = false
     ) {
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val accentColor = MaterialTheme.colorScheme.primary
         val groupColor = group?.let { parseHexColor(it.colorHex, accentColor) }
         val activeContainerColor = lerp(Color.White, accentColor, if (isDark) 0.34f else 0.24f)
-        val inactiveContainerColor = if (isDark) Color(0xFF2B2B2F) else Color(0xFFE6E9EF)
+        val inactiveContainerColor = if (isDark) {
+            if (compactHeader) Color(0xFF313236) else Color(0xFF2B2B2F)
+        } else {
+            Color(0xFFE6E9EF)
+        }
         val cardContainerColor = if (isActive && !isSelectionMode) activeContainerColor else inactiveContainerColor
         val titleColor = if (isActive && !isSelectionMode) Color(0xFF14171F) else MaterialTheme.colorScheme.onSurface
         val closeColor = if (isActive && !isSelectionMode) Color(0xFF1E222B) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -2378,7 +2401,7 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .height(238.dp)
+                .height(cardHeight)
                 .onSizeChanged { size ->
                     cardWidthPx = size.width.toFloat()
                 }
@@ -2488,12 +2511,12 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
                     )
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Tab Header (44dp height, favicon + smoothly fading single-line title + close/check)
+                    // Tab Header (compact inside group modal, 44dp on main switcher)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
-                            .padding(start = 12.dp, end = 6.dp),
+                            .height(if (compactHeader) 38.dp else 44.dp)
+                            .padding(start = if (compactHeader) 10.dp else 12.dp, end = if (compactHeader) 4.dp else 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (groupColor != null && !isActive) {
@@ -2506,19 +2529,21 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
                             )
                         }
 
+                        val faviconSize = if (compactHeader) 17.dp else 20.dp
+                        val fallbackIconSize = if (compactHeader) 16.dp else 18.dp
                         if (isLocked) {
                             Icon(
                                 imageVector = Icons.Default.Lock,
                                 contentDescription = null,
                                 tint = closeColor,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(fallbackIconSize)
                             )
                         } else if (tab.isIncognito) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_incognito),
                                 contentDescription = null,
                                 tint = closeColor,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(fallbackIconSize)
                             )
                         } else if (faviconBitmap != null) {
                             Image(
@@ -2526,7 +2551,7 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
-                                    .size(20.dp)
+                                    .size(faviconSize)
                                     .clip(CircleShape)
                             )
                         } else {
@@ -2538,11 +2563,11 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
                                 painter = painterResource(if (isLocal) R.drawable.ic_file else R.drawable.ic_web),
                                 contentDescription = null,
                                 tint = closeColor,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(fallbackIconSize)
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(if (compactHeader) 7.dp else 8.dp))
 
                         // Title with Chromium/Brave horizontal fade-out edge
                         Box(
@@ -2551,7 +2576,7 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
                         ) {
                             Text(
                                 text = if (isLocked) "Protected Tab" else tab.title.ifBlank { stringResource(R.string.new_tab) },
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (compactHeader) 14.sp else 15.sp),
                                 fontWeight = FontWeight.Medium,
                                 color = titleColor,
                                 maxLines = 1,
@@ -2561,8 +2586,8 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
-                                    .width(20.dp)
-                                    .height(22.dp)
+                                    .width(18.dp)
+                                    .height(20.dp)
                                     .background(
                                         Brush.horizontalGradient(
                                             colors = listOf(Color.Transparent, cardContainerColor)
@@ -2591,13 +2616,13 @@ class TabSwitcherBottomSheet @JvmOverloads constructor(
                                         onCloseClick()
                                     }
                                 },
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(if (compactHeader) 32.dp else 34.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = stringResource(R.string.close_tab),
                                     tint = closeColor,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(if (compactHeader) 16.dp else 18.dp)
                                 )
                             }
                         }

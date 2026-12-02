@@ -134,6 +134,7 @@ class MainActivity : AppCompatActivity(), TabActionCallback {
     val pageExportCoordinator: PageExportCoordinator get() = pageExportManager
     private lateinit var findInPageController: FindInPageController
     private lateinit var searchController: SearchController
+    private lateinit var addressBarSwipeController: AddressBarSwipeController
 
     fun getActiveWebView(): BrowserWebView? = if (::tabManager.isInitialized) tabManager.getActiveWebView() else null
 
@@ -1073,21 +1074,30 @@ class MainActivity : AppCompatActivity(), TabActionCallback {
             showSiteShieldDialog()
         }
 
+        // Address Bar Horizontal Swipe: Slide left/right on search bar during WebView to switch tabs
+        addressBarSwipeController = AddressBarSwipeController(
+            binding = binding,
+            tabManager = tabManager,
+            isSearchMode = { ::searchController.isInitialized && searchController.isSearchMode },
+            hasCustomVideoView = { customVideoView != null },
+            onSwitchToTab = { targetTab -> displayTab(targetTab) }
+        ).also { it.attach() }
+
         // Address Bar Focus & Search Mode
         binding.etUrl.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus && !searchController.isSearchMode && !isTabSwitching) {
+            if (hasFocus && !searchController.isSearchMode && !isTabSwitching && !addressBarSwipeController.isSwiping) {
                 searchController.enterSearchMode()
             }
         }
 
         binding.etUrl.setOnClickListener {
-            if (!searchController.isSearchMode) {
+            if (!searchController.isSearchMode && !addressBarSwipeController.isSwiping) {
                 searchController.enterSearchMode()
             }
         }
 
         binding.searchBarContainer.setOnClickListener {
-            if (!searchController.isSearchMode) {
+            if (!searchController.isSearchMode && !addressBarSwipeController.isSwiping) {
                 searchController.enterSearchMode()
             }
         }

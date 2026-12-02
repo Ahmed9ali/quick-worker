@@ -1806,6 +1806,17 @@ class TabCoordinator(
             tab.isArchived -> _archivedTabs.value.indexOfFirst { it.id == tab.id }
             else -> _normalTabs.value.indexOfFirst { it.id == tab.id }
         }
+        val originalGroupIndex = tab.groupId?.let { gId ->
+            when {
+                tab.isIncognito -> _incognitoTabs.value
+                    .filter { it.groupId == gId }
+                    .indexOfFirst { it.id == tab.id }
+                tab.isArchived -> -1
+                else -> _normalTabs.value
+                    .filter { it.groupId == gId }
+                    .indexOfFirst { it.id == tab.id }
+            }
+        } ?: -1
         val wasActive = _activeTab.value?.id == tab.id
 
         // Retrieve webview before destruction and extract candidate URLs
@@ -1866,7 +1877,17 @@ class TabCoordinator(
             }
             if (_activeTab.value?.id == tab.id) {
                 val sameGroupSibling = gId?.let { groupId ->
-                    updated.lastOrNull { it.groupId == groupId }
+                    val sameGroupTabs = updated.filter { it.groupId == groupId }
+                    if (sameGroupTabs.isNotEmpty()) {
+                        val nextGroupIdx = if (originalGroupIndex >= 0) {
+                            originalGroupIndex.coerceIn(0, sameGroupTabs.lastIndex)
+                        } else {
+                            0
+                        }
+                        sameGroupTabs[nextGroupIdx]
+                    } else {
+                        null
+                    }
                 }
                 val nextTab = sameGroupSibling ?: parentTab ?: run {
                     if (updated.isNotEmpty()) {
@@ -1910,10 +1931,20 @@ class TabCoordinator(
                 }
             }
             if (_activeTab.value?.id == tab.id) {
-                // If closing a tab inside a group, prefer switching to a sibling tab in the same group
+                // If closing a tab inside a group, switch to the adjacent tab in the same group
+                // (the next tab to the right, or the previous tab if the closed tab was the last one).
                 val sameGroupSibling = gId?.let { groupId ->
                     val sameGroupTabs = updated.filter { it.groupId == groupId }
-                    sameGroupTabs.lastOrNull()
+                    if (sameGroupTabs.isNotEmpty()) {
+                        val nextGroupIdx = if (originalGroupIndex >= 0) {
+                            originalGroupIndex.coerceIn(0, sameGroupTabs.lastIndex)
+                        } else {
+                            0
+                        }
+                        sameGroupTabs[nextGroupIdx]
+                    } else {
+                        null
+                    }
                 }
                 if (sameGroupSibling != null) {
                     setActiveTab(sameGroupSibling)
