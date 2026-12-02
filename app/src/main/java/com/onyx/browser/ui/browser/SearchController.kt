@@ -255,24 +255,14 @@ class SearchController(
 
         suggestionJob?.cancel()
 
-        // 1. Restore top toolbar & home bottom bar based on whether we are on Home or Web page
-        val onHome = binding.homeLayout.root.visibility == View.VISIBLE
+        // 1. Restore top search bar (without Home, Tabs, 3-Dots) and show bottom navigation bar
         binding.btnSearchBack.visibility = View.GONE
-        if (onHome) {
-            binding.flNavAction.visibility = View.GONE
-            binding.btnHome.visibility = View.GONE
-            binding.llTopActions.visibility = View.GONE
-            binding.btnTabSwitcher.visibility = View.GONE
-            binding.btnMenu.visibility = View.GONE
-            binding.homeBottomBar.visibility = View.VISIBLE
-        } else {
-            binding.flNavAction.visibility = View.VISIBLE
-            binding.btnHome.visibility = View.VISIBLE
-            binding.llTopActions.visibility = View.VISIBLE
-            binding.btnTabSwitcher.visibility = View.VISIBLE
-            binding.btnMenu.visibility = View.VISIBLE
-            binding.homeBottomBar.visibility = View.GONE
-        }
+        binding.flNavAction.visibility = View.GONE
+        binding.btnHome.visibility = View.GONE
+        binding.llTopActions.visibility = View.GONE
+        binding.btnTabSwitcher.visibility = View.GONE
+        binding.btnMenu.visibility = View.GONE
+        binding.homeBottomBar.visibility = View.VISIBLE
         binding.btnClearUrl.visibility = View.GONE
         binding.btnQrScanner.visibility = View.GONE
         // Mic is only shown inside the search bar while in search mode

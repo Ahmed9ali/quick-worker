@@ -83,6 +83,7 @@ class BookmarksActivity : ComponentActivity() {
         const val EXTRA_TITLE = "com.onyx.browser.extra.TITLE"
         const val EXTRA_IS_BOOKMARKLET = "com.onyx.browser.extra.IS_BOOKMARKLET"
         const val EXTRA_ACTION = "com.onyx.browser.extra.ACTION"
+        const val EXTRA_OPEN_ADD_DIALOG = "com.onyx.browser.extra.OPEN_ADD_DIALOG"
         const val ACTION_OPEN = "OPEN"
         const val ACTION_OPEN_NEW_TAB = "OPEN_NEW_TAB"
         const val ACTION_OPEN_INCOGNITO = "OPEN_INCOGNITO"
@@ -102,6 +103,9 @@ class BookmarksActivity : ComponentActivity() {
 
         viewModel = ViewModelProvider(this)[BookmarksViewModel::class.java]
         preferences = BrowserPreferences.getInstance(this)
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_OPEN_ADD_DIALOG, false)) {
+            isAddEditOpen = true
+        }
 
         setContent {
             val isDark = when (preferences.themeMode) {

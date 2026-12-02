@@ -424,9 +424,9 @@ object WebGLCompatibilityBridge {
                 try {
                     Object.defineProperty(WebGLRenderingContext, Symbol.hasInstance, {
                         value: function(inst) {
-                            if (!inst) return false;
-                            return (inst instanceof WebGLRenderingContext) ||
-                                (typeof WebGL2RenderingContext !== 'undefined' && inst instanceof WebGL2RenderingContext);
+                            if (!inst || typeof inst !== 'object') return false;
+                            return WebGLRenderingContext.prototype.isPrototypeOf(inst) ||
+                                (typeof WebGL2RenderingContext !== 'undefined' && WebGL2RenderingContext.prototype.isPrototypeOf(inst));
                         },
                         configurable: true
                     });

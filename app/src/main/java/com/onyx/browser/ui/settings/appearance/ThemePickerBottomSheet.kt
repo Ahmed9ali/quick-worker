@@ -183,7 +183,8 @@ class ThemePickerBottomSheet @JvmOverloads constructor(
                             onCheckedChange = { newState ->
                                 forceDark = newState
                                 prefs.isForceDarkModeEnabled = newState
-                            }
+                            },
+                            colors = com.onyx.browser.ui.components.appSwitchColors()
                         )
                     }
                 }

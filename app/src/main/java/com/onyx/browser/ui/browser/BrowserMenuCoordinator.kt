@@ -119,12 +119,17 @@ class BrowserMenuCoordinator(
     }
 
     fun toggleBookmarkForCurrentPage(onResult: ((Boolean) -> Unit)? = null) {
+        val activeWebView = activity.tabManager.getActiveWebView()
         val activeTab = activity.tabManager.activeTab.value
-        val currentUrl = activeTab?.url ?: ""
-        if (currentUrl.isBlank() || currentUrl.startsWith("about:blank", ignoreCase = true)) {
+        val currentUrl = activeWebView?.url?.takeIf { it.isNotBlank() && !it.startsWith("about:blank", ignoreCase = true) }
+            ?: activeTab?.url?.takeIf { it.isNotBlank() && !it.startsWith("about:blank", ignoreCase = true) }
+            ?: ""
+        if (currentUrl.isBlank()) {
             return
         }
-        val currentTitle = activeTab?.title?.ifBlank { currentUrl } ?: currentUrl
+        val currentTitle = activeWebView?.title?.takeIf { it.isNotBlank() }
+            ?: activeTab?.title?.takeIf { it.isNotBlank() }
+            ?: currentUrl
         val db = AppDatabase.getInstance(activity)
         activity.lifecycleScope.launch(Dispatchers.IO) {
             val isBookmarked = db.bookmarkDao().isBookmarked(currentUrl)

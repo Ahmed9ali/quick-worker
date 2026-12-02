@@ -840,26 +840,18 @@ private fun UserScriptItemRow(
             )
         }
 
-        // Switch with Checkmark Thumb
+        // Switch with Check/Close Thumb
         Switch(
             checked = item.script.enabled,
             onCheckedChange = onToggle,
-            thumbContent = if (item.script.enabled) {
-                {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                    )
-                }
-            } else null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedIconColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            thumbContent = {
+                Icon(
+                    imageVector = if (item.script.enabled) Icons.Default.Check else Icons.Default.Close,
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                )
+            },
+            colors = com.onyx.browser.ui.components.appSwitchColors()
         )
 
         // 3-dot More Options Menu

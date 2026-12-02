@@ -41,8 +41,12 @@ import kotlinx.coroutines.cancel
 class BrowserWebView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0
+    defStyleAttr: Int = 0,
+    initialIncognito: Boolean = false
 ) : WebView(context, attrs, defStyleAttr) {
+
+    @Volatile var isDestroyed: Boolean = false
+        private set
 
     private val webViewScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -289,6 +293,15 @@ class BrowserWebView @JvmOverloads constructor(
     // Desktop domains are now persisted globally in BrowserPreferences
 
     init {
+        isIncognito = initialIncognito
+        if (initialIncognito && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            try {
+                ProfileStore.getInstance().getOrCreateProfile(INCOGNITO_PROFILE_NAME)
+                WebViewCompat.setProfile(this, INCOGNITO_PROFILE_NAME)
+            } catch (e: Throwable) {
+                android.util.Log.e("BrowserWebView", "Failed to bind incognito profile at init", e)
+            }
+        }
         configureSettings()
     }
 
@@ -310,9 +323,9 @@ class BrowserWebView @JvmOverloads constructor(
             useWideViewPort = true
             loadWithOverviewMode = true
             
-            // Advance Rendering tweaks
+            // Keep offscreenPreRaster disabled to avoid excessive GPU/tile memory in the shared renderer process
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                offscreenPreRaster = true
+                offscreenPreRaster = false
             }
 
             // Multi-process Renderer Priority Policy (keep bound while app is alive to prevent renderer termination)
@@ -562,14 +575,17 @@ class BrowserWebView @JvmOverloads constructor(
     }
 
     fun setIncognitoMode(incognito: Boolean) {
+        val changed = this.isIncognito != incognito
         this.isIncognito = incognito
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        if (changed && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             try {
-                if (incognito) {
-                    ProfileStore.getInstance().getOrCreateProfile(INCOGNITO_PROFILE_NAME)
-                    WebViewCompat.setProfile(this, INCOGNITO_PROFILE_NAME)
-                } else {
-                    WebViewCompat.setProfile(this, Profile.DEFAULT_PROFILE_NAME)
+                val targetProfile = if (incognito) INCOGNITO_PROFILE_NAME else Profile.DEFAULT_PROFILE_NAME
+                val currentProfileName = try { WebViewCompat.getProfile(this).name } catch (_: Throwable) { null }
+                if (currentProfileName != targetProfile) {
+                    if (incognito) {
+                        ProfileStore.getInstance().getOrCreateProfile(INCOGNITO_PROFILE_NAME)
+                    }
+                    WebViewCompat.setProfile(this, targetProfile)
                 }
             } catch (e: Throwable) {
                 android.util.Log.e("BrowserWebView", "Failed to set profile (incognito=$incognito)", e)
@@ -1014,23 +1030,29 @@ class BrowserWebView @JvmOverloads constructor(
         } catch (_: Throwable) {}
     }
 
-    fun destroySafely() {
+    fun destroySafely(isRendererDead: Boolean = false) {
+        if (isDestroyed) return
+        isDestroyed = true
         try {
             if (com.onyx.browser.media.MediaPlaybackBridge.currentPlayingTabId == tabId ||
                 com.onyx.browser.media.MediaPlaybackBridge.currentPlayingWebView?.get() == this) {
                 com.onyx.browser.media.MediaPlaybackBridge.resetMediaPlayback(context)
             }
-            evaluateJavascript("try { var v = document.querySelectorAll('video, audio'); for(var i=0; i<v.length; i++) { v[i].pause(); v[i].src = ''; } } catch(e){}", null)
-            evaluateJavascript("try { " + com.onyx.browser.web.translate.PageTranslateManager.cleanupScript + " } catch(e){}", null)
+            if (!isRendererDead) {
+                evaluateJavascript("try { var v = document.querySelectorAll('video, audio'); for(var i=0; i<v.length; i++) { v[i].pause(); v[i].src = ''; } } catch(e){}", null)
+                evaluateJavascript("try { " + com.onyx.browser.web.translate.PageTranslateManager.cleanupScript + " } catch(e){}", null)
+                stopLoading()
+                clearHistory()
+            }
             clearUserScriptState()
             userScriptBridge.destroy()
             touchBridge.onDevToolsVisibilityChanged = null
-            stopLoading()
-            clearHistory()
+            webViewClient = android.webkit.WebViewClient()
+            webChromeClient = null
             (parent as? ViewGroup)?.removeView(this)
             removeAllViews()
             destroy()
-        } catch (_: Exception) {}
+        } catch (_: Throwable) {}
         webViewScope.cancel()
     }
 

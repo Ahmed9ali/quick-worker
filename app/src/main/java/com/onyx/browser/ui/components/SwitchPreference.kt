@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -155,18 +157,37 @@ fun SwitchPreference(
                         modifier = Modifier.size(SwitchDefaults.IconSize)
                     )
                 },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    checkedIconColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    uncheckedIconColor = MaterialTheme.colorScheme.surfaceVariant,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outline
-                )
+                colors = appSwitchColors()
             )
         }
     }
+}
+
+/**
+ * High-contrast Material 3 switch color palette ensuring unchecked switches remain
+ * clearly visible across Light, Dark, and AMOLED themes (even on surfaceVariant cards).
+ */
+@Composable
+fun appSwitchColors(): SwitchColors {
+    val colorScheme = MaterialTheme.colorScheme
+    return SwitchDefaults.colors(
+        checkedThumbColor = colorScheme.onPrimary,
+        checkedTrackColor = colorScheme.primary,
+        checkedIconColor = colorScheme.primary,
+        checkedBorderColor = Color.Transparent,
+        uncheckedThumbColor = colorScheme.onSurfaceVariant,
+        uncheckedTrackColor = colorScheme.onSurface.copy(alpha = 0.14f),
+        uncheckedIconColor = colorScheme.surface,
+        uncheckedBorderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+        disabledCheckedThumbColor = colorScheme.onPrimary.copy(alpha = 0.7f),
+        disabledCheckedTrackColor = colorScheme.primary.copy(alpha = 0.38f),
+        disabledCheckedIconColor = colorScheme.primary.copy(alpha = 0.5f),
+        disabledCheckedBorderColor = Color.Transparent,
+        disabledUncheckedThumbColor = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+        disabledUncheckedTrackColor = colorScheme.onSurface.copy(alpha = 0.08f),
+        disabledUncheckedIconColor = colorScheme.surface.copy(alpha = 0.6f),
+        disabledUncheckedBorderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    )
 }
 
 @Composable

@@ -533,12 +533,7 @@ private fun FilterListCardItem(
             Switch(
                 checked = item.isEnabled,
                 onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                colors = com.onyx.browser.ui.components.appSwitchColors()
             )
         }
     }

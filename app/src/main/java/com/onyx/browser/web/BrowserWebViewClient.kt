@@ -675,11 +675,14 @@ open class BrowserWebViewClient(
         try {
             val onyxWv = view as? BrowserWebView
             val tabId = onyxWv?.tabId
-            if (tabId != null && tabId.isNotBlank()) {
-                val parent = onyxWv.parent as? android.view.ViewGroup
-                parent?.removeView(onyxWv)
-                tabActionCallback?.onRendererCrash(tabId)
-                onyxWv.destroy()
+            (view?.parent as? android.view.ViewGroup)?.removeView(view)
+            if (tabActionCallback != null && !tabId.isNullOrBlank()) {
+                // TabCoordinator.handleRendererCrash evicts and calls destroySafely(isRendererDead = true) once
+                tabActionCallback.onRendererCrash(tabId)
+            } else if (onyxWv != null) {
+                onyxWv.destroySafely(isRendererDead = true)
+            } else {
+                view?.destroy()
             }
         } catch (t: Throwable) {
             android.util.Log.w("BrowserWebViewClient", "Handled onRenderProcessGone cleanup", t)

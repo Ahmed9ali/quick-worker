@@ -56,6 +56,9 @@
     <string name="desktop_site">Desktop Site</string>
     <string name="find_in_page">Find in Page</string>
     <string name="add_bookmark">Add to Bookmarks</string>
+    <string name="bookmark_menu_add">Add bookmark</string>
+    <string name="bookmark_menu_remove">Remove bookmark</string>
+    <string name="bookmark_menu_view">View bookmarks</string>
     <string name="bookmark_added">Page bookmarked</string>
     <string name="bookmark_removed">Bookmark removed</string>
     <string name="settings">Settings</string>

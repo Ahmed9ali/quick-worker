@@ -1,6 +1,8 @@
 package com.onyx.browser
 
 import android.app.Application
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewOutcomeReceiver
@@ -17,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class BrowserApplication : Application() {
 
@@ -24,6 +27,7 @@ class BrowserApplication : Application() {
         private set
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val webViewSubsystemsInitialized = AtomicBoolean(false)
 
     override fun onCreate() {
         super.onCreate()
@@ -103,38 +107,11 @@ class BrowserApplication : Application() {
             } catch (_: Exception) {}
         }
 
-        // Initialize ServiceWorker ad/tracker interception
-        try {
-            com.onyx.browser.web.adblock.AdBlockServiceWorkerHelper.initialize(this)
-        } catch (t: Throwable) {
-            Log.e("BrowserApplication", "Failed to initialize ServiceWorker interception", t)
-        }
-
         // Initialize Incognito tabs notification channel
         try {
             com.onyx.browser.incognito.IncognitoNotificationHelper.initChannel(this)
         } catch (t: Throwable) {
             Log.e("BrowserApplication", "Failed to initialize Incognito notification channel", t)
-        }
-
-        // Enable Chromium WebView remote debugging via chrome://inspect or edge://inspect over USB (Prerelease/Debug builds)
-        if (BuildConfig.DEBUG || BuildConfig.IS_PRERELEASE) {
-            try {
-                android.webkit.WebView.setWebContentsDebuggingEnabled(true)
-            } catch (t: Throwable) {
-                Log.e("BrowserApplication", "Failed to enable WebContentsDebugging", t)
-            }
-        }
-
-        // Initialize Google Safe Browsing for phishing/malware interstitial pages
-        try {
-            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.START_SAFE_BROWSING)) {
-                androidx.webkit.WebViewCompat.startSafeBrowsing(this) { success ->
-                    Log.d("BrowserApplication", "Safe Browsing initialized: $success")
-                }
-            }
-        } catch (t: Throwable) {
-            Log.e("BrowserApplication", "Failed to initialize Safe Browsing", t)
         }
 
         // Schedule periodic background filter update worker (24h interval, Wi-Fi only, battery not low)
@@ -147,6 +124,38 @@ class BrowserApplication : Application() {
 
     private fun scheduleFilterUpdateWork() {
         com.onyx.browser.update.UpdateScheduler.scheduleAll(this)
+    }
+
+    private fun initWebViewSubsystemsOnce() {
+        if (!webViewSubsystemsInitialized.compareAndSet(false, true)) return
+        Handler(Looper.getMainLooper()).post {
+            // Initialize ServiceWorker ad/tracker interception
+            try {
+                com.onyx.browser.web.adblock.AdBlockServiceWorkerHelper.initialize(this)
+            } catch (t: Throwable) {
+                Log.e("BrowserApplication", "Failed to initialize ServiceWorker interception", t)
+            }
+
+            // Enable Chromium WebView remote debugging via chrome://inspect or edge://inspect over USB (Prerelease/Debug builds)
+            if (BuildConfig.DEBUG || BuildConfig.IS_PRERELEASE) {
+                try {
+                    android.webkit.WebView.setWebContentsDebuggingEnabled(true)
+                } catch (t: Throwable) {
+                    Log.e("BrowserApplication", "Failed to enable WebContentsDebugging", t)
+                }
+            }
+
+            // Initialize Google Safe Browsing for phishing/malware interstitial pages
+            try {
+                if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.START_SAFE_BROWSING)) {
+                    androidx.webkit.WebViewCompat.startSafeBrowsing(this) { success ->
+                        Log.d("BrowserApplication", "Safe Browsing initialized: $success")
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.e("BrowserApplication", "Failed to initialize Safe Browsing", t)
+            }
+        }
     }
 
     /**
@@ -168,15 +177,18 @@ class BrowserApplication : Application() {
                 object : WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException> {
                     override fun onResult(result: WebViewStartUpResult) {
                         Log.i("BrowserApplication", "Chromium runtime pre-warmed successfully off main thread")
+                        initWebViewSubsystemsOnce()
                     }
 
                     override fun onError(error: WebViewStartupException) {
                         Log.w("BrowserApplication", "Chromium runtime async pre-warm completed with fallback: ${error.message}")
+                        initWebViewSubsystemsOnce()
                     }
                 }
             )
         } catch (t: Throwable) {
             Log.w("BrowserApplication", "Chromium async pre-warm not available on this device: ${t.message}")
+            initWebViewSubsystemsOnce()
         }
     }
 

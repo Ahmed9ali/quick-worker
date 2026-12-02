@@ -132,16 +132,16 @@ class TabCoordinator(
                 val totalRamBytes = memInfo.totalMem
                 val gb = 1024L * 1024L * 1024L
                 when {
-                    totalRamBytes <= 0L -> 4
-                    totalRamBytes < 4L * gb -> 3
-                    totalRamBytes <= 6L * gb -> 4
-                    else -> 5
+                    totalRamBytes <= 0L -> 3
+                    totalRamBytes < 4L * gb -> 2
+                    totalRamBytes <= 6L * gb -> 3
+                    else -> 4
                 }
             } else {
-                4
+                3
             }
         } catch (_: Throwable) {
-            4
+            3
         }
     }
     
@@ -495,7 +495,7 @@ class TabCoordinator(
     fun getOrCreateWebView(tab: TabItem): BrowserWebView {
         var webView = webViewPool[tab.id]
         if (webView == null) {
-            webView = BrowserWebView(context).apply {
+            webView = BrowserWebView(context, initialIncognito = tab.isIncognito).apply {
                 tabId = tab.id
                 setIncognitoMode(tab.isIncognito)
                 val savedDesktopMode = tabDesktopModeStates[tab.id]
@@ -537,7 +537,7 @@ class TabCoordinator(
     fun handleRendererCrash(tabId: String) {
         val deadWv = webViewPool.remove(tabId)
         try {
-            deadWv?.destroySafely()
+            deadWv?.destroySafely(isRendererDead = true)
         } catch (e: Throwable) {
             android.util.Log.e("TabManager", "Error safely destroying crashed webview for tab $tabId", e)
         }

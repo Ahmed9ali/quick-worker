@@ -324,12 +324,7 @@ fun SiteShieldSheetLayout(
                     Switch(
                         checked = isShieldsActive,
                         onCheckedChange = onShieldsToggle,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
+                        colors = com.onyx.browser.ui.components.appSwitchColors()
                     )
                 }
             }

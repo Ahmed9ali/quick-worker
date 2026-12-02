@@ -1,9 +1,22 @@
 package com.onyx.browser.ui.browser
 
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
+import android.widget.PopupWindow
+import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.AppCompatImageView
+import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.LifecycleCoroutineScope
 import androidx.recyclerview.widget.DefaultItemAnimator
@@ -12,6 +25,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.onyx.browser.MainActivity
 import com.onyx.browser.R
+import com.onyx.browser.data.local.AppDatabase
 import com.onyx.browser.data.model.ShortcutItem
 import com.onyx.browser.data.preferences.BrowserPreferences
 import com.onyx.browser.databinding.ActivityMainBinding
@@ -37,29 +51,49 @@ class HomeScreenController(
         private set
 
     private var isDragging = false
+    private var bookmarkedUrls: Set<String> = emptySet()
+    private var bookmarkPopupWindow: PopupWindow? = null
+    private var lastBookmarkIconState: Boolean? = null
+    private var lastBookmarkIsWebPage: Boolean? = null
+    private var lastBookmarkAccentHex: String? = null
 
     fun setup() {
         setupQuickActions()
         setupShortcuts()
         setupPrivacyStats()
         setupHomeBottomBar()
+        observeBookmarkState()
     }
 
     /**
-     * Home page layout: the search bar removes Home, Tabs, and 3-Dots (keeping only the search field),
-     * while the bottom navigation bar displays Home, Bookmark, Search, Tabs, and 3-Dots from left to right.
+     * Unified browser chrome: the search bar removes Home, Tabs, and 3-Dots (keeping only the search/URL field,
+     * plus the Back button while actively searching), while the bottom navigation bar displays
+     * Home, Bookmark, Search, Tabs, and 3-Dots from left to right on both the Home page and WebView.
      */
     private fun setupHomeBottomBar() {
         binding.btnBottomHome.setOnClickListener {
-            binding.homeLayout.root.smoothScrollTo(0, 0)
-            if (binding.homeLayout.root.visibility != View.VISIBLE) {
-                binding.btnHome.performClick()
-            } else {
+            if (binding.homeLayout.root.visibility == View.VISIBLE) {
+                binding.homeLayout.root.smoothScrollTo(0, 0)
                 activity.showHomeScreen()
+            } else {
+                binding.btnHome.performClick()
             }
         }
         binding.btnBottomHome.setOnLongClickListener { binding.btnHome.performLongClick() }
-        binding.btnBottomBookmarks.setOnClickListener { activity.openBookmarks() }
+        binding.btnBottomBookmarks.setOnClickListener {
+            val currentUrl = getCurrentWebPageUrl()
+            if (currentUrl == null) {
+                activity.openBookmarks()
+            } else {
+                binding.btnBottomBookmarks.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                activity.toggleBookmarkForCurrentPage { isNowBookmarked ->
+                    applyBottomBookmarkIcon(isBookmarked = isNowBookmarked, isWebPage = true)
+                }
+            }
+        }
+        binding.btnBottomBookmarks.setOnLongClickListener {
+            showBookmarkQuickMenu(binding.btnBottomBookmarks)
+        }
         binding.btnBottomSearch.setOnClickListener { activity.enterSearchMode() }
         binding.btnBottomTabs.setOnClickListener { binding.btnTabSwitcher.performClick() }
         binding.btnBottomTabs.setOnLongClickListener { activity.showTabSwitcherQuickMenu(binding.btnBottomTabs) }
@@ -68,53 +102,200 @@ class HomeScreenController(
         binding.tvBottomTabCount.text = binding.tvTabCount.text
         binding.tvTabCount.doAfterTextChanged { binding.tvBottomTabCount.text = it }
 
-        // Keep top search bar actions and home bottom navigation bar synchronized across layout passes.
+        // Keep top search bar actions and bottom navigation bar synchronized across layout passes.
         binding.root.viewTreeObserver.addOnGlobalLayoutListener { syncHomeBars() }
         syncHomeBars()
     }
 
+    private fun observeBookmarkState() {
+        coroutineScope.launch {
+            AppDatabase.getInstance(activity).bookmarkDao().getAllBookmarksFlow().collectLatest { items ->
+                bookmarkedUrls = items.mapTo(HashSet(items.size)) { it.url }
+                syncBottomBookmarkState()
+            }
+        }
+        coroutineScope.launch {
+            activity.tabManager.activeTab.collectLatest {
+                syncBottomBookmarkState()
+            }
+        }
+    }
+
+    private fun getCurrentWebPageUrl(): String? {
+        if (binding.homeLayout.root.visibility == View.VISIBLE) return null
+        val activeWebView = activity.tabManager.getActiveWebView()
+        val activeTab = activity.tabManager.activeTab.value
+        return activeWebView?.url?.takeIf { it.isNotBlank() && !it.startsWith("about:blank", ignoreCase = true) }
+            ?: activeTab?.url?.takeIf { it.isNotBlank() && !it.startsWith("about:blank", ignoreCase = true) }
+    }
+
+    fun syncBottomBookmarkState() {
+        val currentUrl = getCurrentWebPageUrl()
+        val isWebPage = currentUrl != null
+        val isBookmarked = isWebPage && currentUrl in bookmarkedUrls
+        applyBottomBookmarkIcon(isBookmarked = isBookmarked, isWebPage = isWebPage)
+    }
+
+    private fun applyBottomBookmarkIcon(isBookmarked: Boolean, isWebPage: Boolean) {
+        val effectiveBookmarked = isWebPage && isBookmarked
+        val currentAccent = preferences.accentColorHex
+        if (lastBookmarkIconState == effectiveBookmarked &&
+            lastBookmarkIsWebPage == isWebPage &&
+            lastBookmarkAccentHex == currentAccent
+        ) {
+            return
+        }
+        lastBookmarkIconState = effectiveBookmarked
+        lastBookmarkIsWebPage = isWebPage
+        lastBookmarkAccentHex = currentAccent
+
+        val btn = binding.btnBottomBookmarks
+        if (effectiveBookmarked) {
+            btn.setImageResource(R.drawable.ic_bookmark_filled)
+            btn.contentDescription = activity.getString(R.string.bookmark_menu_remove)
+            val accentTint = try {
+                Color.parseColor(currentAccent)
+            } catch (_: Throwable) {
+                ContextCompat.getColor(activity, R.color.primary)
+            }
+            ImageViewCompat.setImageTintList(btn, ColorStateList.valueOf(accentTint))
+        } else {
+            btn.setImageResource(R.drawable.ic_bookmark_border)
+            btn.contentDescription = activity.getString(
+                if (isWebPage) R.string.bookmark_menu_add else R.string.bookmarks
+            )
+            val typedValue = TypedValue()
+            val resolved = activity.theme.resolveAttribute(android.R.attr.colorControlNormal, typedValue, true)
+            val normalTint = if (resolved) {
+                if (typedValue.resourceId != 0) {
+                    ContextCompat.getColor(activity, typedValue.resourceId)
+                } else {
+                    typedValue.data
+                }
+            } else {
+                ContextCompat.getColor(activity, R.color.tab_text_primary)
+            }
+            ImageViewCompat.setImageTintList(btn, ColorStateList.valueOf(normalTint))
+        }
+    }
+
+    private fun showBookmarkQuickMenu(anchor: View): Boolean {
+        if (activity.isFinishing || activity.isDestroyed) return false
+        anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        bookmarkPopupWindow?.dismiss()
+
+        val contentView = LayoutInflater.from(activity).inflate(R.layout.popup_bookmark_menu, null)
+        val itemAddRemove = contentView.findViewById<View>(R.id.itemAddRemoveBookmark)
+        val ivAddRemove = contentView.findViewById<AppCompatImageView>(R.id.ivAddRemoveBookmark)
+        val tvAddRemove = contentView.findViewById<TextView>(R.id.tvAddRemoveBookmark)
+        val itemViewBookmarks = contentView.findViewById<View>(R.id.itemViewBookmarks)
+
+        val currentUrl = getCurrentWebPageUrl()
+        val isWebPage = currentUrl != null
+        val isBookmarked = isWebPage && currentUrl in bookmarkedUrls
+
+        if (isBookmarked) {
+            ivAddRemove.setImageResource(R.drawable.ic_bookmark_remove)
+            tvAddRemove.setText(R.string.bookmark_menu_remove)
+        } else {
+            ivAddRemove.setImageResource(R.drawable.ic_bookmark_add)
+            tvAddRemove.setText(R.string.bookmark_menu_add)
+        }
+
+        val density = activity.resources.displayMetrics.density
+        val shadowPad = (8 * density).toInt()
+        val wrapper = FrameLayout(activity).apply {
+            clipChildren = false
+            clipToPadding = false
+            setPadding(shadowPad, shadowPad, shadowPad, shadowPad)
+            addView(contentView)
+        }
+
+        wrapper.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val popupWidth = wrapper.measuredWidth
+        val popupHeight = wrapper.measuredHeight
+
+        val popup = PopupWindow(
+            wrapper,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            elevation = 12f * density
+            animationStyle = android.R.style.Animation_Dialog
+        }
+
+        itemAddRemove.setOnClickListener {
+            popup.dismiss()
+            if (isWebPage) {
+                activity.toggleBookmarkForCurrentPage { isNowBookmarked ->
+                    applyBottomBookmarkIcon(isBookmarked = isNowBookmarked, isWebPage = true)
+                }
+            } else {
+                activity.openBookmarks(openAddDialog = true)
+            }
+        }
+
+        itemViewBookmarks.setOnClickListener {
+            popup.dismiss()
+            activity.openBookmarks()
+        }
+
+        val loc = IntArray(2)
+        anchor.getLocationOnScreen(loc)
+        val screenWidth = activity.resources.displayMetrics.widthPixels
+        val edgeMargin = (12 * density).toInt()
+        val desiredX = loc[0] + (anchor.width / 2) - (popupWidth / 2)
+        val maxX = (screenWidth - popupWidth - edgeMargin + shadowPad).coerceAtLeast(edgeMargin - shadowPad)
+        val clampedX = desiredX.coerceIn(edgeMargin - shadowPad, maxX)
+        val gapAboveBar = (8 * density).toInt()
+        val popupY = (loc[1] - popupHeight - gapAboveBar + shadowPad).coerceAtLeast(edgeMargin)
+
+        bookmarkPopupWindow = popup
+        popup.showAtLocation(anchor, Gravity.NO_GRAVITY, clampedX, popupY)
+        return true
+    }
+
     fun syncHomeBars() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && activity.isInPictureInPictureMode) {
+        val inPip = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N &&
+            activity.isInPictureInPictureMode
+        val inFullscreen = binding.fullscreenCustomViewContainer.visibility == View.VISIBLE
+        if (inPip || inFullscreen) {
             if (binding.homeBottomBar.visibility != View.GONE) {
                 binding.homeBottomBar.visibility = View.GONE
             }
             return
         }
-        val onHome = binding.homeLayout.root.visibility == View.VISIBLE
+
         val searching = binding.searchOverlay.visibility == View.VISIBLE ||
             binding.btnSearchBack.visibility == View.VISIBLE
-        val showBottom = onHome && !searching
+        val showBottom = !searching
 
         val bottomVis = if (showBottom) View.VISIBLE else View.GONE
         if (binding.homeBottomBar.visibility != bottomVis) {
             binding.homeBottomBar.visibility = bottomVis
         }
+        syncBottomBookmarkState()
 
-        when {
-            searching -> {
-                if (binding.flNavAction.visibility != View.VISIBLE) binding.flNavAction.visibility = View.VISIBLE
-                if (binding.btnHome.visibility != View.GONE) binding.btnHome.visibility = View.GONE
-                if (binding.btnSearchBack.visibility != View.VISIBLE) binding.btnSearchBack.visibility = View.VISIBLE
-                if (binding.llTopActions.visibility != View.GONE) binding.llTopActions.visibility = View.GONE
-                if (binding.btnTabSwitcher.visibility != View.GONE) binding.btnTabSwitcher.visibility = View.GONE
-                if (binding.btnMenu.visibility != View.GONE) binding.btnMenu.visibility = View.GONE
-            }
-            onHome -> {
-                if (binding.flNavAction.visibility != View.GONE) binding.flNavAction.visibility = View.GONE
-                if (binding.btnHome.visibility != View.GONE) binding.btnHome.visibility = View.GONE
-                if (binding.btnSearchBack.visibility != View.GONE) binding.btnSearchBack.visibility = View.GONE
-                if (binding.llTopActions.visibility != View.GONE) binding.llTopActions.visibility = View.GONE
-                if (binding.btnTabSwitcher.visibility != View.GONE) binding.btnTabSwitcher.visibility = View.GONE
-                if (binding.btnMenu.visibility != View.GONE) binding.btnMenu.visibility = View.GONE
-            }
-            else -> {
-                if (binding.flNavAction.visibility != View.VISIBLE) binding.flNavAction.visibility = View.VISIBLE
-                if (binding.btnHome.visibility != View.VISIBLE) binding.btnHome.visibility = View.VISIBLE
-                if (binding.btnSearchBack.visibility != View.GONE) binding.btnSearchBack.visibility = View.GONE
-                if (binding.llTopActions.visibility != View.VISIBLE) binding.llTopActions.visibility = View.VISIBLE
-                if (binding.btnTabSwitcher.visibility != View.VISIBLE) binding.btnTabSwitcher.visibility = View.VISIBLE
-                if (binding.btnMenu.visibility != View.VISIBLE) binding.btnMenu.visibility = View.VISIBLE
-            }
+        if (searching) {
+            if (binding.flNavAction.visibility != View.VISIBLE) binding.flNavAction.visibility = View.VISIBLE
+            if (binding.btnHome.visibility != View.GONE) binding.btnHome.visibility = View.GONE
+            if (binding.btnSearchBack.visibility != View.VISIBLE) binding.btnSearchBack.visibility = View.VISIBLE
+            if (binding.llTopActions.visibility != View.GONE) binding.llTopActions.visibility = View.GONE
+            if (binding.btnTabSwitcher.visibility != View.GONE) binding.btnTabSwitcher.visibility = View.GONE
+            if (binding.btnMenu.visibility != View.GONE) binding.btnMenu.visibility = View.GONE
+        } else {
+            if (binding.flNavAction.visibility != View.GONE) binding.flNavAction.visibility = View.GONE
+            if (binding.btnHome.visibility != View.GONE) binding.btnHome.visibility = View.GONE
+            if (binding.btnSearchBack.visibility != View.GONE) binding.btnSearchBack.visibility = View.GONE
+            if (binding.llTopActions.visibility != View.GONE) binding.llTopActions.visibility = View.GONE
+            if (binding.btnTabSwitcher.visibility != View.GONE) binding.btnTabSwitcher.visibility = View.GONE
+            if (binding.btnMenu.visibility != View.GONE) binding.btnMenu.visibility = View.GONE
         }
     }
 
