@@ -10,10 +10,10 @@ val OnyxOnPrimary = Color(0xFFFFFFFF)
 // Light Palette
 val LightBackground = Color(0xFFF1F3F4)
 val LightSurface = Color(0xFFF7F7F8)
-val LightSurfaceVariant = Color(0xFFE8EAED)
+val LightSurfaceVariant = Color(0xFFE2E6EC)
 val LightTextPrimary = Color(0xFF202124)
 val LightTextSecondary = Color(0xFF5F6368)
-val LightOutline = Color(0xFFDFE1E5)
+val LightOutline = Color(0xFFC5CCD6)
 
 // Dark Palette (Charcoal / Reference Design)
 val DarkBackground = Color(0xFF161616)

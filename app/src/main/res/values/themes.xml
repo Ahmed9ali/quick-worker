@@ -27,6 +27,8 @@
         <item name="android:colorControlHighlight">#1F000000</item>
         <item name="colorOnSurface">@color/text_primary_light</item>
         <item name="colorOnSurfaceVariant">@color/text_secondary_light</item>
+        <item name="android:textColorPrimary">@color/text_primary_light</item>
+        <item name="android:textColorSecondary">@color/text_secondary_light</item>
 
         <!-- Global Typography: A little bold (medium weight 500) for sleek, modern UI readability -->
         <item name="android:fontFamily">sans-serif-medium</item>

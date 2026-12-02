@@ -28,7 +28,8 @@
 
     <!-- Homepage & Box-Type Colors matching Quetta reference design -->
     <color name="homepage_bg">#F7F7F8</color>
-    <color name="top_bar_box_color">#F1F3F4</color>
+    <color name="top_bar_box_color">#E2E6EC</color>
+    <color name="top_bar_box_stroke">#C5CCD6</color>
     <color name="shortcut_tile_bg">#F1F3F4</color>
     <color name="popup_menu_stroke">#DFE1E5</color>
 

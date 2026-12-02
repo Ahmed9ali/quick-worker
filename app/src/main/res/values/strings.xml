@@ -840,6 +840,21 @@
     <string name="home_stat_trackers_ads_blocked">Trackers &amp; Ads\nBlocked</string>
     <string name="home_stat_data_saved">Est. Data\nSaved</string>
     <string name="home_stat_time_saved">Est. Time\nSaved</string>
+
+    <!-- Floating Browser Popup Menu -->
+    <string name="menu_add_tab_to_group">Add tab to group</string>
+    <string name="menu_manage_tab_group">Change tab group</string>
+    <string name="menu_site_controls">Site controls</string>
+    <string name="menu_recent_tabs">Open tabs</string>
+    <string name="menu_translate_ellipsis">Translate…</string>
+    <string name="menu_forward">Forward</string>
+    <string name="menu_reload">Reload</string>
+    <string name="menu_save_page">Save page</string>
+    <string name="menu_choose_tab_group">Add tab to group</string>
+    <string name="menu_create_new_group">Create new group</string>
+    <string name="menu_group_name_hint">Group name</string>
+    <string name="menu_tab_added_to_group">Added tab to %1$s</string>
+    <string name="menu_tab_removed_from_group">Removed tab from group</string>
 </resources>
 
 
